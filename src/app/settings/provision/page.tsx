@@ -11,7 +11,13 @@ export const metadata: Metadata = {
   description: "Tool otomatisasi pembuatan repositori kode dedicated untuk klien baru.",
 };
 
+export const dynamic = "force-dynamic";
+
 export default function ProvisionPage() {
+  const targetOrg = process.env.GIT_TARGET_ORG?.trim() || "platform-vendor";
+  const templateRepo = process.env.DEFAULT_TEMPLATE_REPO?.trim() || "platform-vendor/baitybites-orm";
+  const hasTemplateEnv = Boolean(process.env.DEFAULT_TEMPLATE_REPO?.trim());
+
   return (
     <AppShell>
       <div className="provision-page">
@@ -32,7 +38,11 @@ export default function ProvisionPage() {
         </header>
 
         <Suspense fallback={<div>Memuat generator...</div>}>
-          <ProvisionClient />
+          <ProvisionClient
+            targetOrg={targetOrg}
+            templateRepo={templateRepo}
+            hasTemplateEnv={hasTemplateEnv}
+          />
         </Suspense>
       </div>
     </AppShell>

@@ -112,3 +112,41 @@ export function checkBranchQuota(
 export function isApiAndWebhookAllowed(planName: string): boolean {
   return getPlanQuota(planName).hasApiAndWebhook;
 }
+
+/**
+ * Harga resmi paket langganan (selaras antara landing page /platform, invoice, dan portal pembayaran).
+ */
+export function resolvePlanPricing(planName?: string | null): {
+  planTag: string;
+  amount: number;
+  priceLabel: string;
+  periodLabel: string;
+  mrrEquivalent: number;
+} {
+  const upper = (planName || "").toUpperCase();
+  if (upper.includes("ENTERPRISE")) {
+    return {
+      planTag: "Enterprise White-Label",
+      amount: 6500000,
+      priceLabel: "Rp 6.500.000 (sekali bayar / brand)",
+      periodLabel: "sekali bayar / brand",
+      mrrEquivalent: 540000,
+    };
+  }
+  if (upper.includes("STARTER")) {
+    return {
+      planTag: "Starter Instance",
+      amount: 1490000,
+      priceLabel: "Rp 1.490.000 / tahun",
+      periodLabel: "/ tahun",
+      mrrEquivalent: 124167,
+    };
+  }
+  return {
+    planTag: "Business Pro",
+    amount: 2890000,
+    priceLabel: "Rp 2.890.000 / tahun",
+    periodLabel: "/ tahun",
+    mrrEquivalent: 240833,
+  };
+}

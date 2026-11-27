@@ -189,7 +189,7 @@
 
     .metric-val {
       font-size: 1.25rem;
-      font-weight: 700;
+      font-weight: 600;
       color: #0f172a;
       margin: 0.35rem 0 0.15rem;
       line-height: 1;
@@ -391,7 +391,7 @@
 
   &__title {
     font-size: 1rem;
-    font-weight: 700;
+    font-weight: 600;
     color: #0f172a;
     margin: 0;
     letter-spacing: -0.015em;
@@ -484,7 +484,7 @@
   &__status-arrow {
     display: inline-block;
     font-size: 0.65rem;
-    font-weight: 700;
+    font-weight: 600;
     transition: transform 0.18s ease;
     opacity: 0.7;
   }
@@ -547,7 +547,7 @@
 
   &__plan-title {
     font-size: 1rem;
-    font-weight: 700;
+    font-weight: 600;
     color: #0f172a;
     letter-spacing: -0.01em;
   }
@@ -635,7 +635,7 @@
       background: #fffbeb;
       color: #b45309;
       border: 1px solid #fde68a;
-      font-weight: 700;
+      font-weight: 600;
     }
 
     &--lunas {
@@ -744,6 +744,10 @@
   }
 
   &__link-sub {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45em;
     font-size: 0.65rem;
     font-weight: 400;
     color: #7c3aed;
@@ -1150,7 +1154,7 @@
       padding: 0.25rem 0.65rem;
       border-radius: 20px;
       font-size: 0.65rem;
-      font-weight: 700;
+      font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       margin-bottom: 0.6rem;
@@ -1189,7 +1193,7 @@
 
       .checklist-title {
         font-size: 0.65rem;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         color: #475569;
@@ -1236,7 +1240,7 @@
 
       &__badge {
         font-size: 0.65rem;
-        font-weight: 700;
+        font-weight: 600;
         color: #b45309;
         margin-bottom: 0.35rem;
       }
@@ -1383,7 +1387,7 @@
 
       .preview-title {
         font-size: 0.65rem;
-        font-weight: 700;
+        font-weight: 600;
         color: #334155;
         margin: 0 0 0.6rem;
         text-transform: uppercase;

@@ -123,7 +123,7 @@ export default function PlatformLandingPage() {
       {/* ── Top Navigation Bar ────────────────────────────────────────────── */}
       <header className="platform-landing__header">
         <div className="platform-landing__header-inner">
-          <Link href="/platform" className="platform-landing__header-brand">
+          <Link href="/" className="platform-landing__header-brand">
             <div className="brand-badge-icon">
               <Image
                 src={platformIcon}
@@ -143,8 +143,8 @@ export default function PlatformLandingPage() {
           </Link>
 
           <nav className="platform-landing__header-nav">
-            <a href="#fitur">Fitur</a>
             <a href="#klien-pertama">Klien Pertama</a>
+            <a href="#fitur">Fitur</a>
             <a href="#harga">Daftar Paket &amp; Harga</a>
           </nav>
 
@@ -161,122 +161,125 @@ export default function PlatformLandingPage() {
         </div>
       </header>
 
-      {/* ── Hero Section ──────────────────────────────────────────────────── */}
-      <section className="platform-landing__hero">
-        <div className="hero-pill">
-          <span className="pill-dot"></span>
-          <span>Platform E-Commerce &amp; OMS Kuliner Modern</span>
-        </div>
+      <main role="main">
 
-        <h1>
-          Engine Digital Terpadu untuk <br />
-          <span className="accent-text">Brand F&amp;B &amp; Usaha Kuliner Modern</span>
-        </h1>
-
-        <p className="hero-lead">
-          <strong>Baitybites ORM</strong> adalah software engine white-label yang menggabungkan toko online
-          berkecepatan tinggi, sistem display dapur (Kitchen Display), dan manajemen pesanan terpusat (OMS)
-          dengan database terisolasi untuk setiap klien.
-        </p>
-
-        <div className="hero-cta-group">
-          <a href="#harga" className="btn-hero-primary">
-            <HugeiconsIcon icon={RocketIcon} size={18} />
-            <span>Lihat Paket &amp; Harga</span>
-          </a>
-          <Link href="/demo" className="btn-hero-secondary">
-            <span>Uji Coba Live Demo Multi-Role</span>
-            <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
-          </Link>
-        </div>
-
-        <div className="hero-trust">
-          <div className="trust-item">
-            <span className="trust-val">100%</span>
-            <span className="trust-lbl">Dedicated Database</span>
+        {/* ── Hero Section ──────────────────────────────────────────────────── */}
+        <section className="platform-landing__hero">
+          <div className="hero-pill">
+            <span className="pill-dot"></span>
+            <span>Platform E-Commerce &amp; OMS Kuliner Modern</span>
           </div>
-          <div className="trust-item">
-            <span className="trust-val">&lt; 0.8s</span>
-            <span className="trust-lbl">Page Load Time</span>
-          </div>
-          <div className="trust-item">
-            <span className="trust-val">0%</span>
-            <span className="trust-lbl">Komisi per Transaksi</span>
-          </div>
-          <div className="trust-item">
-            <span className="trust-val">Cloud</span>
-            <span className="trust-lbl">High-Availability Hosting</span>
-          </div>
-        </div>
-      </section>
 
-      {/* ── Client Case Study: Baitybites (Client #1) ─────────────────────── */}
-      <section id="klien-pertama" className="platform-landing__case-study">
-        <div className="case-card">
-          <div className="case-card-info">
-            <div className="case-tag">
-              <HugeiconsIcon icon={SparklesIcon} size={14} />
-              <span>Klien Pertama &amp; Flagship Case Study</span>
-            </div>
-            <h3>Baitybites: Sensasi Risol Mayo Meleleh</h3>
-            <p>
-              Brand kuliner artisanal <strong>Baitybites</strong> membuktikan keandalan sistem Baitybites ORM
-              dalam menangani ratusan order harian, koordinasi pesanan siap goreng di dapur (Kitchen Board),
-              dan integrasi pemesanan WhatsApp secara mulus.
-            </p>
-            <Link href="/baitybites" className="case-link">
-              <span>Buka Website Toko Baitybites</span>
-              <HugeiconsIcon icon={ArrowRight01Icon} size={15} />
+          <h1>
+            Engine Digital Terpadu untuk <br />
+            <span className="accent-text">Brand F&amp;B &amp; Usaha Kuliner Modern</span>
+          </h1>
+
+          <p className="hero-lead">
+            <strong>Baitybites ORM</strong> adalah software engine white-label yang menggabungkan toko online
+            berkecepatan tinggi, sistem display dapur (Kitchen Display), dan manajemen pesanan terpusat (OMS)
+            dengan database terisolasi untuk setiap klien.
+          </p>
+
+          <div className="hero-cta-group">
+            <a href="#harga" className="btn-hero-primary">
+              <HugeiconsIcon icon={RocketIcon} size={18} />
+              <span>Lihat Paket &amp; Harga</span>
+            </a>
+            <Link href="/demo" className="btn-hero-secondary">
+              <span>Uji Coba Live Demo Multi-Role</span>
+              <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
             </Link>
           </div>
 
-          <div className="case-card-metrics">
-            <div className="metric-box">
-              <div className="num">100%</div>
-              <div className="desc">Otomatisasi Alur Dapur</div>
+          <div className="hero-trust">
+            <div className="trust-item">
+              <span className="trust-val">100%</span>
+              <span className="trust-lbl">Dedicated Database</span>
             </div>
-            <div className="metric-box">
-              <div className="num">0 Miss</div>
-              <div className="desc">Pesanan Tercecer</div>
+            <div className="trust-item">
+              <span className="trust-val">&lt; 0.8s</span>
+              <span className="trust-lbl">Page Load Time</span>
             </div>
-            <div className="metric-box">
-              <div className="num">Real-Time</div>
-              <div className="desc">Sinkronisasi Status Order</div>
+            <div className="trust-item">
+              <span className="trust-val">0%</span>
+              <span className="trust-lbl">Komisi per Transaksi</span>
             </div>
-            <div className="metric-box">
-              <div className="num">White-Label</div>
-              <div className="desc">100% Brand Identity Mandiri</div>
+            <div className="trust-item">
+              <span className="trust-val">Cloud</span>
+              <span className="trust-lbl">High-Availability Hosting</span>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Features Grid ─────────────────────────────────────────────────── */}
-      <section id="fitur" className="platform-landing__features">
-        <div className="section-head">
-          <div className="eyebrow">FITUR KELAS PERUSAHAAN</div>
-          <h2>Dirancang Khusus Menjawab Masalah Bisnis Kuliner</h2>
-          <p>
-            Bukan sekadar website toko biasa. Baitybites ORM menghubungkan front-office pelanggan dengan back-office
-            operasional dapur Anda.
-          </p>
-        </div>
-
-        <div className="features-grid">
-          {FEATURES.map((f, i) => (
-            <div className="feature-card" key={i}>
-              <div className="icon-box">
-                <HugeiconsIcon icon={f.icon} size={22} />
+        {/* ── Client Case Study: Baitybites (Client #1) ─────────────────────── */}
+        <section id="klien-pertama" className="platform-landing__case-study">
+          <div className="case-card">
+            <div className="case-card-info">
+              <div className="case-tag">
+                <HugeiconsIcon icon={SparklesIcon} size={14} />
+                <span>Klien Pertama &amp; Flagship Case Study</span>
               </div>
-              <h3>{f.title}</h3>
-              <p>{f.desc}</p>
+              <h3>Baitybites: Sensasi Risol Mayo Meleleh</h3>
+              <p>
+                Brand kuliner artisanal <strong>Baitybites</strong> membuktikan keandalan sistem Baitybites ORM
+                dalam menangani ratusan order harian, koordinasi pesanan siap goreng di dapur (Kitchen Board),
+                dan integrasi pemesanan WhatsApp secara mulus.
+              </p>
+              <Link href="/baitybites" className="case-link">
+                <span>Buka Website Toko Baitybites</span>
+                <HugeiconsIcon icon={ArrowRight01Icon} size={15} />
+              </Link>
             </div>
-          ))}
-        </div>
-      </section>
 
-      {/* ── Pricing + Architecture (Client Component) ────────────────────── */}
-      <PlatformPricing plans={PRICING_PLANS} />
+            <div className="case-card-metrics">
+              <div className="metric-box">
+                <div className="num">100%</div>
+                <div className="desc">Otomatisasi Alur Dapur</div>
+              </div>
+              <div className="metric-box">
+                <div className="num">0 Miss</div>
+                <div className="desc">Pesanan Tercecer</div>
+              </div>
+              <div className="metric-box">
+                <div className="num">Real-Time</div>
+                <div className="desc">Sinkronisasi Status Order</div>
+              </div>
+              <div className="metric-box">
+                <div className="num">White-Label</div>
+                <div className="desc">100% Brand Identity Mandiri</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── Features Grid ─────────────────────────────────────────────────── */}
+        <section id="fitur" className="platform-landing__features">
+          <div className="section-head">
+            <div className="eyebrow">FITUR KELAS PERUSAHAAN</div>
+            <h2>Dirancang Khusus Menjawab Masalah Bisnis Kuliner</h2>
+            <p>
+              Bukan sekadar website toko biasa. Baitybites ORM menghubungkan front-office pelanggan dengan back-office
+              operasional dapur Anda.
+            </p>
+          </div>
+
+          <div className="features-grid">
+            {FEATURES.map((f, i) => (
+              <div className="feature-card" key={i}>
+                <div className="icon-box">
+                  <HugeiconsIcon icon={f.icon} size={22} />
+                </div>
+                <h3>{f.title}</h3>
+                <p>{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* ── Pricing + Architecture (Client Component) ────────────────────── */}
+        <PlatformPricing plans={PRICING_PLANS} />
+      </main>
 
       {/* ── Footer ────────────────────────────────────────────────────────── */}
       <footer className="platform-landing__footer">

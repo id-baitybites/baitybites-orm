@@ -27,7 +27,7 @@ async function sendAuthEmail() {
         <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255,255,255,0.18); display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: 400; margin-bottom: 6px;">
           Kredensial Akses Klien
         </div>
-        <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 700;">Aktivasi Akun Client Admin</h1>
+        <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 600;">Aktivasi Akun Client Admin</h1>
         <p style="color: rgba(255,255,255,0.85); margin: 6px 0 0; font-size: 13px;">Bisnis: <strong>${businessName}</strong> &bull; Peran: <strong>Client Super Admin</strong></p>
       </div>
 
@@ -47,15 +47,15 @@ async function sendAuthEmail() {
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Username:</td>
-              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0f172a;">${username}</code></td>
+              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 600; color: #0f172a;">${username}</code></td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Password Sementara:</td>
-              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0f172a;">${rawPassword}</code></td>
+              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 600; color: #0f172a;">${rawPassword}</code></td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Security PIN Kasir:</td>
-              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0f172a;">${pin}</code></td>
+              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 600; color: #0f172a;">${pin}</code></td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Hak Akses / Role:</td>
@@ -66,7 +66,7 @@ async function sendAuthEmail() {
 
         <!-- TOMBOL CTA LOGIN -->
         <div style="text-align: center; margin: 28px 0;">
-          <a href="${loginUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; padding: 14px 32px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 15px; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.3);">
+          <a href="${loginUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; padding: 14px 32px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 15px; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.3);">
             Login Sebagai Client Admin &amp; Lanjut Onboarding &rarr;
           </a>
           <p style="margin: 10px 0 0; font-size: 12px; color: #64748b;">

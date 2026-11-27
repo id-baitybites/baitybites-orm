@@ -173,7 +173,7 @@
   &__hero {
     position: relative;
     z-index: 1;
-    max-width: 980px;
+    max-width: 1040px;
     margin: 0 auto;
     padding: 5rem 1.5rem 3.5rem;
     text-align: center;
@@ -201,7 +201,7 @@
 
     h1 {
       font-size: 2.25rem;
-      font-weight: 700;
+      font-weight: 600;
       line-height: 1.25;
       letter-spacing: -0.02em;
       margin: 0 0 1.25rem 0;
@@ -308,9 +308,10 @@
     max-width: 1040px;
     margin: 2rem auto;
     padding: 0 1.5rem;
+    padding-top: 6rem;
 
     .case-card {
-      background: #ffffff;
+      background: linear-gradient(45deg, rgb(255, 249, 238), rgb(230, 255, 255));
       border-radius: 12px;
       padding: 2.25rem;
       display: grid;
@@ -367,7 +368,7 @@
       }
 
       &-metrics {
-        background: #f8fafc;
+        background: var(--platform-surface);
         border: 1px solid var(--platform-border);
         border-radius: 10px;
         padding: 1.25rem;
@@ -393,9 +394,10 @@
 
   /* ── Features Section ───────────────────────────── */
   &__features {
-    max-width: 1080px;
+    max-width: 1040px;
     margin: 4.5rem auto;
     padding: 0 1.5rem;
+    padding-top: 6rem;
 
     .section-head {
       text-align: center;
@@ -412,7 +414,7 @@
 
       h2 {
         font-size: 1.25rem;
-        font-weight: 700;
+        font-weight: 600;
         color: #0f172a;
         margin: 0 0 0.5rem 0;
       }
@@ -480,9 +482,11 @@
 
   /* ── Pricing Table Section ──────────────────────── */
   &__pricing {
-    max-width: 1080px;
+    max-width: 1040px;
     margin: 5rem auto;
     padding: 0 1.5rem;
+    padding-top: 6rem;
+
 
     .section-head {
       text-align: center;
@@ -499,7 +503,7 @@
 
       h2 {
         font-size: 1.25rem;
-        font-weight: 700;
+        font-weight: 600;
         color: #0f172a;
         margin: 0 0 0.5rem 0;
       }
@@ -579,7 +583,7 @@
 
           .price-val {
             font-size: 1.25rem;
-            font-weight: 700;
+            font-weight: 600;
             color: #0f172a;
             letter-spacing: -0.01em;
           }
@@ -650,7 +654,7 @@
 
   /* ── Architecture Note Box ──────────────────────── */
   &__arch-box {
-    max-width: 1080px;
+    max-width: 1040px;
     margin: 4.5rem auto 1rem;
     padding: 0 1.5rem;
 
@@ -741,7 +745,7 @@
     margin-top: 5rem;
 
     &-inner {
-      max-width: 1080px;
+      max-width: 1040px;
       margin: 0 auto;
       display: grid;
       grid-template-columns: 1.5fr repeat(3, 1fr);

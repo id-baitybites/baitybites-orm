@@ -153,10 +153,7 @@ export default function OnboardingClient({
 
   // Redirect setelah user klik tombol di success screen
   const handleGoToDashboard = () => {
-    // Role-aware redirect: platform owner ke /platform/console, store admin ke /dashboard
-    const username = formData.adminUsername.trim().toLowerCase();
-    const isOwner = username === "superadmin" || username === "platform.admin" || username === "owner";
-    router.push(isOwner ? "/platform/console?onboarded=true" : "/dashboard?onboarded=true");
+    router.push("/dashboard?onboarded=true");
   };
 
   // Preview Env String
@@ -258,6 +255,43 @@ NODE_ENV="production"`;
               <HugeiconsIcon icon={ArrowRight01Icon} size={16} />
               <span>Buka Dashboard Toko</span>
             </button>
+
+            {/* Checklist langkah setup lanjutan setelah onboarding selesai */}
+            <div style={{ marginTop: "24px", padding: "16px", borderRadius: "10px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
+              <h3 style={{ margin: "0 0 12px", fontSize: "13px", fontWeight: 600, color: "#334155", textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                Langkah Selanjutnya (Setup Lanjutan)
+              </h3>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                {[
+                  { href: "/cms", label: "Upload logo dan foto banner toko" },
+                  { href: "/products", label: "Tambahkan kategori dan produk pertama" },
+                  { href: "/settings", label: "Verifikasi nomor WhatsApp dan info kontak" },
+                  { href: "/settings", label: "Atur domain kustom jika diperlukan" },
+                ].map((item, idx) => (
+                  <a
+                    key={idx}
+                    href={item.href}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "10px",
+                      padding: "10px 12px",
+                      borderRadius: "7px",
+                      background: "#ffffff",
+                      border: "1px solid #e2e8f0",
+                      textDecoration: "none",
+                      color: "#0f172a",
+                      fontSize: "13px",
+                      transition: "border-color 0.2s",
+                    }}
+                  >
+                    <HugeiconsIcon icon={CheckmarkCircle02Icon} size={15} style={{ color: "#94a3b8", flexShrink: 0 }} />
+                    <span style={{ flex: 1 }}>{item.label}</span>
+                    <HugeiconsIcon icon={ArrowRight01Icon} size={13} style={{ color: "#94a3b8" }} />
+                  </a>
+                ))}
+              </div>
+            </div>
           </div>
         </main>
       </div>
@@ -473,6 +507,14 @@ NODE_ENV="production"`;
                     Hubungkan database PostgreSQL Anda, domain canonical, serta
                     layanan pihak ketiga yang akan digenerate ke file konfigurasi.
                   </p>
+                </div>
+              </div>
+
+              {/* Info: konfigurasi ini tidak disimpan ke DB */}
+              <div style={{ display: "flex", gap: "10px", padding: "12px 16px", borderRadius: "8px", background: "#fffbeb", border: "1px solid #fde68a", fontSize: "13px", color: "#92400e", marginBottom: "4px" }}>
+                <HugeiconsIcon icon={InformationCircleIcon} size={16} style={{ flexShrink: 0, marginTop: 1 }} />
+                <div>
+                  <strong>Informasi Penting:</strong> Konfigurasi pada langkah ini (Database URL, kunci API) tidak disimpan ke database — nilainya hanya digunakan untuk proses inisialisasi dan preview. Anda perlu mengatur variabel environment ini langsung di server deployment Anda agar tetap aktif setelah restart.
                 </div>
               </div>
 

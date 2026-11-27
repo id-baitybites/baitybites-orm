@@ -7,6 +7,8 @@ import { sendEmailWithFallback } from "@/lib/email-service";
 import { db } from "@/lib/db";
 import { provisionClientDatabaseBranch } from "@/lib/neon-branch";
 import { getAppBaseUrl } from "@/lib/app-url";
+import { requirePlatformOwner } from "@/lib/auth";
+import { getAllLeads } from "@/lib/leads-store";
 
 export interface ProvisionRequest {
   clientName: string;
@@ -47,6 +49,30 @@ export async function provisionClientRepository(
   payload: ProvisionRequest
 ): Promise<ProvisionResult> {
   try {
+    const auth = await requirePlatformOwner();
+    if (!auth.ok) {
+      return { success: false, error: auth.error || "Akses ditolak: Hanya Platform Owner yang dapat melakukan provisioning." };
+    }
+
+    // Jika email klien cocok dengan lead terdaftar, pastikan status pembayaran sudah LUNAS
+    if (payload.clientEmail?.trim()) {
+      const leads = await getAllLeads();
+      const matchedLead = leads.find(
+        (l) => l.email.toLowerCase() === payload.clientEmail!.trim().toLowerCase()
+      );
+      if (
+        matchedLead &&
+        !["LUNAS", "PROVISIONING", "PROVISIONED", "ONBOARDING_SELESAI", "WEBSITE_AKTIF"].includes(
+          matchedLead.status
+        )
+      ) {
+        return {
+          success: false,
+          error: `Provisioning ditolak: Status pembayaran "${matchedLead.businessName}" masih "${matchedLead.status}". Verifikasi pembayaran hingga LUNAS terlebih dahulu.`,
+        };
+      }
+    }
+
     const cleanSlug = payload.brandSlug
       .trim()
       .toLowerCase()
@@ -57,11 +83,17 @@ export async function provisionClientRepository(
       return { success: false, error: "Slug nama repo brand wajib diisi." };
     }
 
-    const templateRepo = payload.templateRepo.trim() || "id-baitybites/baitybites-orm";
+    const templateRepo =
+      payload.templateRepo.trim() ||
+      process.env.DEFAULT_TEMPLATE_REPO ||
+      "platform-vendor/baitybites-orm";
     const [templateOwner, templateName] = templateRepo.split("/");
 
     const token = payload.githubToken?.trim() || process.env.GITHUB_PROVISION_TOKEN;
-    const targetOwner = payload.targetOrgOrUser.trim() || "id-baitybites";
+    const targetOwner =
+      payload.targetOrgOrUser.trim() ||
+      process.env.GIT_TARGET_ORG ||
+      "platform-vendor";
 
     // Format env preset untuk instance toko klien dengan skema database terisolasi
     const sanitizedSlugUnderscore = cleanSlug.replace(/-/g, "_");
@@ -118,20 +150,51 @@ STORE_ADMIN_PIN="1234"
         await dbClient.query(`CREATE SCHEMA IF NOT EXISTS "${sanitizedSlugUnderscore}"`);
         await dbClient.end();
         schemaCreated = true;
+
+        // Push schema Prisma ke schema tenant yang baru dibuat
+        try {
+          const { execSync } = await import("child_process");
+          const { resolve } = await import("path");
+          const schemaPath = resolve(process.cwd(), "prisma", "schema.prisma");
+          // Bangun DATABASE_URL dengan search_path menuju schema tenant
+          let tenantDbUrl = process.env.DATABASE_URL?.trim() || "";
+          if (tenantDbUrl) {
+            if (tenantDbUrl.includes("schema=")) {
+              tenantDbUrl = tenantDbUrl.replace(/schema=[^&]+/, `schema=${sanitizedSlugUnderscore}`);
+            } else if (tenantDbUrl.includes("?")) {
+              tenantDbUrl = `${tenantDbUrl}&schema=${sanitizedSlugUnderscore}`;
+            } else {
+              tenantDbUrl = `${tenantDbUrl}?schema=${sanitizedSlugUnderscore}`;
+            }
+          }
+          const migrationEnv: NodeJS.ProcessEnv = {
+            ...process.env,
+            DATABASE_URL: tenantDbUrl,
+            DIRECT_URL: process.env.DIRECT_URL,
+          };
+          execSync(
+            `npx prisma db push --schema="${schemaPath}" --skip-generate --accept-data-loss`,
+            { env: migrationEnv, stdio: "pipe", timeout: 120000 }
+          );
+          console.log(`[Provision] Schema '${sanitizedSlugUnderscore}' berhasil di-push Prisma.`);
+        } catch (pushErr: any) {
+          console.warn("[Provision] Prisma db push notice:", pushErr?.stderr?.toString?.() || pushErr?.message);
+        }
       } catch (dbErr: any) {
         console.warn("DB schema provision notice:", dbErr?.message);
       }
     }
 
     // 2. Eksekusi otomatis via Repositori REST API jika token tersedia
-    let finalRepoUrl = `https://github.com/${targetOwner}/${cleanSlug}`;
+    const gitHost = process.env.GIT_HOST || "github.com";
+    let finalRepoUrl = `https://${gitHost}/${targetOwner}/${cleanSlug}`;
     let finalCloneCommand = `git clone ${finalRepoUrl}.git`;
-    let finalVscodeDevUrl = `https://vscode.dev/github/${targetOwner}/${cleanSlug}`;
+    let finalVscodeDevUrl = `https://vscode.dev/${gitHost}/${targetOwner}/${cleanSlug}`;
     let successMessage = `Repository klien '${cleanSlug}' siap digunakan!`;
 
     if (token && templateOwner && templateName) {
       try {
-        const isSelfUser = !targetOwner || targetOwner === "id-baitybites";
+        const isSelfUser = !targetOwner || targetOwner === (process.env.GIT_TARGET_ORG || "platform-vendor");
 
         const requestBody: { name: string; description: string; private: boolean; owner?: string } = {
           name: cleanSlug,
@@ -164,7 +227,7 @@ STORE_ADMIN_PIN="1234"
           finalRepoUrl = ghData.html_url;
           finalCloneCommand = `git clone ${ghData.clone_url || finalRepoUrl + ".git"}`;
           finalVscodeDevUrl = `https://vscode.dev/github/${ghData.full_name}`;
-          successMessage = `Repository klien '${ghData.full_name}' berhasil dibuat secara otomatis di Git!`;
+          successMessage = `Repositori kode klien '${ghData.full_name}' berhasil dibuat di platform repositori.`;
         } else {
           // Jika target org tidak ditemukan (misal: baitybites-clients), coba fallback buat di akun personal id-baitybites
           if (!isSelfUser && (ghResponse.status === 404 || ghResponse.status === 422)) {
@@ -253,7 +316,7 @@ STORE_ADMIN_PIN="1234"
               <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255,255,255,0.18); display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: 400; margin-bottom: 6px;">
                 Aktivasi Akun &amp; Instance
               </div>
-              <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 700;">Instance Siap &amp; Kredensial Client Admin</h1>
+              <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 600;">Instance Siap &amp; Kredensial Client Admin</h1>
               <p style="color: rgba(255,255,255,0.85); margin: 6px 0 0; font-size: 13px;">Bisnis: <strong>${payload.clientName}</strong> &bull; Peran: <strong>Client Super Admin</strong></p>
             </div>
 
@@ -274,15 +337,15 @@ STORE_ADMIN_PIN="1234"
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #64748b;">Username:</td>
-                    <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0f172a;">${clientAdminUsername}</code></td>
+                    <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 600; color: #0f172a;">${clientAdminUsername}</code></td>
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #64748b;">Password Sementara:</td>
-                    <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0f172a;">${clientAdminPassword}</code></td>
+                    <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 600; color: #0f172a;">${clientAdminPassword}</code></td>
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #64748b;">Security PIN Kasir:</td>
-                    <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0f172a;">${clientAdminPin}</code></td>
+                    <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 600; color: #0f172a;">${clientAdminPin}</code></td>
                   </tr>
                   <tr>
                     <td style="padding: 6px 0; color: #64748b;">Hak Akses / Role:</td>
@@ -295,7 +358,7 @@ STORE_ADMIN_PIN="1234"
               <div style="background: #eef2ff; border: 2px solid #6366f1; border-radius: 10px; padding: 22px; margin: 24px 0; text-align: center;">
                 <h3 style="margin: 0 0 6px; font-size: 16px; color: #3730a3;">Autentikasi &amp; Lanjut Onboarding Toko</h3>
                 <p style="margin: 0 0 16px; font-size: 13px; color: #4338ca;">Demi keamanan sistem, Anda diwajibkan melakukan autentikasi login terlebih dahulu sebelum masuk ke Wizard Setup Brand dan Menu:</p>
-                <a href="${loginUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; padding: 14px 30px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.25);">
+                <a href="${loginUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; padding: 14px 30px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.25);">
                   Login Client Admin &amp; Setup Toko &rarr;
                 </a>
                 <p style="margin: 12px 0 0; font-size: 12px; color: #6366f1;">
@@ -313,7 +376,7 @@ STORE_ADMIN_PIN="1234"
                   <code style="background: #ffffff; padding: 4px 8px; border: 1px solid #cbd5e1; border-radius: 4px; display: block; margin-top: 4px; font-size: 12px; word-break: break-all;">${finalCloneCommand}</code>
                 </p>
                 <p style="margin: 0 0 8px;"><strong>Editor Cloud Instan (Tanpa Install):</strong><br />
-                  <a href="${finalVscodeDevUrl}" style="color: #0284c7; font-weight: 400;">Buka Langsung di Cloud Editor (vscode.dev)</a>
+                  <a href="${finalVscodeDevUrl}" style="color: #0284c7; font-weight: 400;">Buka Langsung di Editor Kode Web</a>
                 </p>
               </div>
 

@@ -150,11 +150,61 @@ export function PlatformConsoleClient({ leads }: { leads: ClientLead[] }) {
   const newLeadsCount = leads.filter((l) => l.status === "BARU").length;
   const contactedLeadsCount = leads.filter((l) => l.status === "DIHUBUNGI").length;
 
-  const totalMRR = INITIAL_TENANTS.reduce((sum, t) => sum + (t.status === "PRODUCTION" || t.status === "ONBOARDING" ? t.mrr : 0), 0);
-  const totalProductionTenants = INITIAL_TENANTS.filter((t) => t.status === "PRODUCTION").length;
-  const totalOnboardingTenants = INITIAL_TENANTS.filter((t) => t.status === "ONBOARDING" || t.status === "TRIAL").length;
+  // Derive tenant list dari leads yang sudah provisioned/aktif (data live)
+  const ACTIVE_STATUSES = ["PROVISIONED", "ONBOARDING_SELESAI", "WEBSITE_AKTIF"] as const;
+  const liveTenants = leads
+    .filter((l) => (ACTIVE_STATUSES as readonly string[]).includes(l.status))
+    .map((l) => {
+      const slug = l.brandSlug || l.businessName.toLowerCase().replace(/[^a-z0-9]/g, "-");
+      const domain = l.customDomain?.trim() || `${slug}.baitybites.site`;
+      const isCustomDomain = !!l.customDomain?.trim();
+      const tenantStatus: TenantInstance["status"] =
+        l.status === "WEBSITE_AKTIF"
+          ? "PRODUCTION"
+          : l.status === "PROVISIONED"
+          ? "TRIAL"
+          : "ONBOARDING";
+      const plan: TenantInstance["plan"] =
+        l.selectedPlan?.toLowerCase().includes("enterprise")
+          ? "Enterprise Fleet"
+          : l.selectedPlan?.toLowerCase().includes("business")
+          ? "Business Pro"
+          : "Starter Instance";
+      const mrr =
+        l.selectedPlan?.toLowerCase().includes("enterprise")
+          ? 541666 // Rp 6.500.000 / 12
+          : l.selectedPlan?.toLowerCase().includes("business")
+          ? 240833 // Rp 2.890.000 / 12
+          : 124166; // Rp 1.490.000 / 12
+      return {
+        id: l.id,
+        name: l.businessName,
+        category: "Kuliner",
+        slug,
+        domain,
+        isCustomDomain,
+        sslStatus: (isCustomDomain ? "PENDING" : "VALID") as TenantInstance["sslStatus"],
+        plan,
+        mrr,
+        status: tenantStatus,
+        dbSchema: l.dbSchemaName ? `${l.dbSchemaName} (Dedicated)` : `${slug.replace(/-/g, "_")} (Terisolasi)`,
+        createdAt: new Date(l.createdAt).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+        activeOrdersToday: 0,
+        revenueToday: 0,
+        publicUrl: `/${slug}`,
+        omsUrl: "/orders",
+      } satisfies TenantInstance;
+    });
 
-  const filteredTenants = INITIAL_TENANTS.filter((t) => {
+  // Gunakan data live jika ada, fallback ke contoh ilustratif jika belum ada tenant aktif
+  const tenants: TenantInstance[] = liveTenants.length > 0 ? liveTenants : INITIAL_TENANTS;
+  const isLiveData = liveTenants.length > 0;
+
+  const totalMRR = tenants.reduce((sum, t) => sum + (t.status === "PRODUCTION" || t.status === "ONBOARDING" ? t.mrr : 0), 0);
+  const totalProductionTenants = tenants.filter((t) => t.status === "PRODUCTION").length;
+  const totalOnboardingTenants = tenants.filter((t) => t.status === "ONBOARDING" || t.status === "TRIAL").length;
+
+  const filteredTenants = tenants.filter((t) => {
     const matchesFilter =
       tenantFilter === "ALL" ||
       (tenantFilter === "PRODUCTION" && t.status === "PRODUCTION") ||
@@ -165,6 +215,37 @@ export function PlatformConsoleClient({ leads }: { leads: ClientLead[] }) {
       t.slug.toLowerCase().includes(searchQuery.toLowerCase());
     return matchesFilter && matchesSearch;
   });
+
+  // Audit log dari internalNotes terbaru di leads (data live)
+  const auditEvents: AuditEvent[] = leads
+    .filter((l) => l.internalNotes?.trim())
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .slice(0, 10)
+    .map((l, idx) => {
+      const isProvision = ["PROVISIONED", "PROVISIONING"].includes(l.status);
+      const isPayment = ["LUNAS", "BUKTI_DITERIMA"].includes(l.status);
+      const type: AuditEvent["type"] = isProvision ? "PROVISION" : isPayment ? "DATABASE" : "LEAD";
+      const updatedAt = new Date(l.updatedAt);
+      const now = new Date();
+      const diffMs = now.getTime() - updatedAt.getTime();
+      const diffMins = Math.round(diffMs / 60000);
+      const timeLabel =
+        diffMins < 60
+          ? `${diffMins} menit yang lalu`
+          : diffMins < 1440
+          ? `${Math.round(diffMins / 60)} jam yang lalu`
+          : updatedAt.toLocaleDateString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      return {
+        id: `evt-${idx}-${l.id}`,
+        time: timeLabel,
+        type,
+        title: `${l.businessName} — Status: ${l.status}`,
+        description: l.internalNotes!.slice(0, 120),
+      };
+    });
+
+  // Fallback ke contoh audit events jika belum ada data di leads
+  const displayAuditEvents: AuditEvent[] = auditEvents.length > 0 ? auditEvents : AUDIT_EVENTS;
 
   return (
     <div className="platform-console-pro">
@@ -231,7 +312,7 @@ export function PlatformConsoleClient({ leads }: { leads: ClientLead[] }) {
             </div>
           </div>
           <div className="kpi-card__value">
-            {INITIAL_TENANTS.length} <span className="value-unit">Tenant</span>
+            {tenants.length} <span className="value-unit">Tenant</span>
           </div>
           <div className="kpi-card__trend">
             <span className="badge-sub-active">{totalProductionTenants} Production Live</span>
@@ -268,8 +349,8 @@ export function PlatformConsoleClient({ leads }: { leads: ClientLead[] }) {
             99.98% <span className="value-unit">Uptime</span>
           </div>
           <div className="kpi-card__trend kpi-trend--positive">
-            <span>● Dedicated Database</span>
-            <span className="trend-sub">Latency 34ms</span>
+            <span>{isLiveData ? "Data Langsung" : "Dedicated Database"}</span>
+            <span className="trend-sub">{isLiveData ? `${tenants.length} Tenant Aktif` : "Latency 34ms"}</span>
           </div>
         </div>
       </section>
@@ -290,7 +371,7 @@ export function PlatformConsoleClient({ leads }: { leads: ClientLead[] }) {
           onClick={() => setActiveTab("tenants")}
         >
           <HugeiconsIcon icon={Store01Icon} size={16} />
-          <span>Direktori Tenant ({INITIAL_TENANTS.length})</span>
+          <span>Direktori Tenant ({tenants.length})</span>
         </button>
         <button
           type="button"
@@ -505,13 +586,23 @@ export function PlatformConsoleClient({ leads }: { leads: ClientLead[] }) {
                               >
                                 WA
                               </a>
-                              <Link
-                                href={`/settings/provision?name=${encodeURIComponent(lead.businessName)}&email=${encodeURIComponent(lead.email)}`}
-                                className="btn-mini-provision"
-                                title="Provision Instance Klien"
-                              >
-                                Provision
-                              </Link>
+                              {(lead.status === "LUNAS" || lead.status === "PROVISIONING") ? (
+                                <Link
+                                  href={`/settings/provision?name=${encodeURIComponent(lead.businessName)}&email=${encodeURIComponent(lead.email)}`}
+                                  className="btn-mini-provision"
+                                  title="Provision Instance Klien"
+                                >
+                                  Provision
+                                </Link>
+                              ) : (
+                                <Link
+                                  href="/settings/leads"
+                                  className="btn-mini-provision"
+                                  title="Kelola tahapan kurasi di halaman Leads"
+                                >
+                                  Kurasi
+                                </Link>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -586,7 +677,7 @@ export function PlatformConsoleClient({ leads }: { leads: ClientLead[] }) {
                   className={`btn-filter ${tenantFilter === "ALL" ? "is-active" : ""}`}
                   onClick={() => setTenantFilter("ALL")}
                 >
-                  Semua ({INITIAL_TENANTS.length})
+                  Semua ({tenants.length})
                 </button>
                 <button
                   type="button"
@@ -759,12 +850,21 @@ export function PlatformConsoleClient({ leads }: { leads: ClientLead[] }) {
                             >
                               Hubungi WA
                             </a>
-                            <Link
-                              href={`/settings/provision?name=${encodeURIComponent(lead.businessName)}&email=${encodeURIComponent(lead.email)}`}
-                              className="btn-mini-provision"
-                            >
-                              Provision
-                            </Link>
+                            {(lead.status === "LUNAS" || lead.status === "PROVISIONING") ? (
+                              <Link
+                                href={`/settings/provision?name=${encodeURIComponent(lead.businessName)}&email=${encodeURIComponent(lead.email)}`}
+                                className="btn-mini-provision"
+                              >
+                                Provision
+                              </Link>
+                            ) : (
+                              <Link
+                                href="/settings/leads"
+                                className="btn-mini-provision"
+                              >
+                                Kurasi
+                              </Link>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -904,11 +1004,11 @@ export function PlatformConsoleClient({ leads }: { leads: ClientLead[] }) {
                   <h3>Platform Audit &amp; Event Log</h3>
                   <span className="card-subtext">Catatan aktivitas teknis dan bisnis engine Baitybites ORM secara kronologis.</span>
                 </div>
-                <span className="pill-neutral">4 Peristiwa Terakhir</span>
+                <span className="pill-neutral">{displayAuditEvents.length} Peristiwa Terakhir{!auditEvents.length ? " (Contoh)" : ""}</span>
               </div>
 
               <div className="timeline-wrap">
-                {AUDIT_EVENTS.map((evt) => (
+                {displayAuditEvents.map((evt) => (
                   <div className="timeline-item" key={evt.id}>
                     <div className="timeline-marker">
                       <span className={`marker-dot marker-dot--${evt.type.toLowerCase()}`} />

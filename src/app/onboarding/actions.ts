@@ -1,10 +1,10 @@
-﻿"use server";
+"use server";
 
 import { db } from "@/lib/db";
 import * as bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { SESSION_COOKIE, SESSION_ADMIN_COOKIE, SESSION_ROLE_COOKIE } from "@/lib/auth-constants";
-import { determineAdminRole } from "@/lib/auth";
+import { getCurrentAdminRole, isAuthenticated, type AdminRole } from "@/lib/auth";
 
 export interface OnboardingStatus {
   isInitialized: boolean;
@@ -145,22 +145,41 @@ export async function executeOnboarding(payload: OnboardingPayload): Promise<Onb
       steps.push({ step: "Provisi Schema Database", success: true, message: "Menggunakan database server — schema sudah tersedia." });
     }
 
-    // Step 2: Buat / Update Super Admin
+    // Step 2: Buat / Update Super Admin (Store Admin — tidak boleh eskalasi ke PLATFORM_OWNER)
+    let resolvedRole: AdminRole = "SUPER_ADMIN";
     try {
       const salt = await bcrypt.genSalt(10);
       const passwordHash = await bcrypt.hash(payload.adminPassword.trim(), salt);
       const pinHash = await bcrypt.hash(payload.adminPin.trim(), salt);
       const cleanUsername = payload.adminUsername.trim().toLowerCase();
       const existingAdmin = await db.admin.findUnique({ where: { username: cleanUsername } });
+      const currentAuthed = await isAuthenticated();
+      const currentRole = currentAuthed ? await getCurrentAdminRole() : null;
 
       if (existingAdmin) {
+        if (existingAdmin.role === "PLATFORM_OWNER" && currentRole !== "PLATFORM_OWNER") {
+          return {
+            success: false,
+            error: "Username tersebut terdaftar sebagai Platform Owner dan tidak dapat ditimpa melalui onboarding.",
+            steps,
+          };
+        }
+        resolvedRole = existingAdmin.role as AdminRole;
         await db.admin.update({
           where: { id: existingAdmin.id },
           data: { displayName: payload.adminDisplayName.trim() || cleanUsername, passwordHash, pinHash, isActive: true },
         });
       } else {
+        resolvedRole = "SUPER_ADMIN";
         await db.admin.create({
-          data: { username: cleanUsername, displayName: payload.adminDisplayName.trim() || cleanUsername, passwordHash, pinHash, isActive: true },
+          data: {
+            username: cleanUsername,
+            displayName: payload.adminDisplayName.trim() || cleanUsername,
+            passwordHash,
+            pinHash,
+            role: "SUPER_ADMIN",
+            isActive: true,
+          },
         });
       }
       steps.push({ step: "Akun Super Admin", success: true, message: `Akun '${cleanUsername}' berhasil ${existingAdmin ? "diperbarui" : "dibuat"}.` });
@@ -200,8 +219,11 @@ export async function executeOnboarding(payload: OnboardingPayload): Promise<Onb
     }
 
     // Step 4: Bersihkan / Pertahankan Data Katalog
+    // PENTING: Pembersihan data hanya dilakukan jika database target BERBEDA dari server utama
+    // (dbMigrated === true). Jika menggunakan shared DB (dbSkipped), skip pembersihan untuk
+    // mencegah penghapusan data milik tenant lain yang berbagi database yang sama.
     try {
-      if (payload.sampleDataMode === "clean") {
+      if (dbMigrated && payload.sampleDataMode === "clean") {
         await db.orderItem.deleteMany({});
         await db.payment.deleteMany({});
         await db.orderStatusHistory.deleteMany({});
@@ -210,7 +232,9 @@ export async function executeOnboarding(payload: OnboardingPayload): Promise<Onb
         await db.category.deleteMany({});
         await db.customerTestimonial.deleteMany({});
         await db.galleryItem.deleteMany({});
-        steps.push({ step: "Inisialisasi Katalog", success: true, message: "Database dibersihkan. Katalog produk siap diisi dari nol." });
+        steps.push({ step: "Inisialisasi Katalog", success: true, message: "Database baru berhasil dibersihkan. Katalog produk siap diisi dari nol." });
+      } else if (dbSkipped && payload.sampleDataMode === "clean") {
+        steps.push({ step: "Inisialisasi Katalog", success: true, message: "Database bersama terdeteksi — data katalog dipertahankan untuk menjaga integritas multi-tenant." });
       } else {
         steps.push({ step: "Inisialisasi Katalog", success: true, message: "Contoh data F&B dipertahankan sebagai referensi tampilan." });
       }
@@ -221,7 +245,7 @@ export async function executeOnboarding(payload: OnboardingPayload): Promise<Onb
 
     // Step 5: Set Session Cookie (auto-login)
     const cleanUsername = payload.adminUsername.trim().toLowerCase();
-    const role = determineAdminRole(cleanUsername);
+    const role = resolvedRole;
     const SESSION_MAX_AGE = 60 * 60 * 24;
 
     const cookieStore = await cookies();
@@ -252,6 +276,24 @@ export async function executeOnboarding(payload: OnboardingPayload): Promise<Onb
       success: true,
       message: `Login otomatis sebagai '${cleanUsername}' (${role === "PLATFORM_OWNER" ? "Platform Owner" : "Store Admin"}) berhasil.`,
     });
+
+    // Step 6: Callback status ONBOARDING_SELESAI ke lead yang sesuai (non-blocking)
+    try {
+      const { updateLeadStatus, getAllLeads } = await import("@/lib/leads-store");
+      const allLeads = await getAllLeads();
+      const matchedLead = allLeads.find(
+        (l) => l.email.trim().toLowerCase() === payload.companyEmail?.trim().toLowerCase()
+      );
+      if (matchedLead && matchedLead.status === "PROVISIONED") {
+        await updateLeadStatus(
+          matchedLead.id,
+          "ONBOARDING_SELESAI",
+          "Wizard onboarding berhasil diselesaikan oleh klien. Toko siap beroperasi."
+        );
+      }
+    } catch {
+      // Non-blocking: gagal update lead tidak menggagalkan onboarding
+    }
 
     return {
       success: true,

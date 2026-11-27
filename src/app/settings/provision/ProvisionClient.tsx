@@ -18,7 +18,17 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { provisionClientRepository, type ProvisionResult } from "./actions";
 
-export default function ProvisionClient() {
+interface ProvisionClientProps {
+  targetOrg: string;
+  templateRepo: string;
+  hasTemplateEnv: boolean;
+}
+
+export default function ProvisionClient({
+  targetOrg,
+  templateRepo,
+  hasTemplateEnv,
+}: ProvisionClientProps) {
   const searchParams = useSearchParams();
   const initialName = searchParams.get("name") || "";
   const initialEmail = searchParams.get("email") || "";
@@ -31,8 +41,8 @@ export default function ProvisionClient() {
       .trim()
       .replace(/\s+/g, "-")
   );
-  const TARGET_ORG = "id-baitybites";
-  const TEMPLATE_REPO = "id-baitybites/baitybites-orm";
+  const TARGET_ORG = targetOrg;
+  const TEMPLATE_REPO = templateRepo;
   const [isPrivate, setIsPrivate] = useState(true);
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -73,7 +83,9 @@ export default function ProvisionClient() {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const directTemplateUrl = `https://github.com/${TEMPLATE_REPO}/generate`;
+  const directTemplateUrl = hasTemplateEnv
+    ? `https://github.com/${templateRepo}/generate`
+    : undefined;
 
   return (
     <div className="provision-grid">
@@ -227,12 +239,13 @@ export default function ProvisionClient() {
                   >
                     <span>
                       <HugeiconsIcon icon={RocketIcon} size={16} />
-                      Buka di VS Code Web (vscode.dev)
+                      Buka di Editor Kode Web
                     </span>
                     <HugeiconsIcon icon={LinkSquare02Icon} size={16} />
                   </a>
 
                   {/* Buka Template Generator Langsung */}
+                  {directTemplateUrl && (
                   <a
                     href={directTemplateUrl}
                     target="_blank"
@@ -245,6 +258,7 @@ export default function ProvisionClient() {
                     </span>
                     <HugeiconsIcon icon={LinkSquare02Icon} size={16} />
                   </a>
+                  )}
 
                   {/* Buka Repository Target */}
                   <a
@@ -313,7 +327,7 @@ export default function ProvisionClient() {
                     Yang Perlu Dikirim ke Klien:
                   </h4>
                   <ol>
-                    <li>Kirimkan URL repository atau link vscode.dev di atas.</li>
+                    <li>Kirimkan URL repositori atau tautan Editor Kode Web di atas.</li>
                     <li>Instruksikan klien membuka terminal dan ketik <code>npm install && npm run dev</code>.</li>
                     <li>Klien langsung diarahkan ke form wizard <code>/onboarding</code> di browser mereka.</li>
                   </ol>

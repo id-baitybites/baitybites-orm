@@ -1,8 +1,8 @@
 "use server";
 
-import { getAllLeads, type LeadStatus } from "@/lib/leads-store";
+import { getAllLeads, updateLeadStatus, type LeadStatus } from "@/lib/leads-store";
 import { uploadToCloudinary } from "@/lib/cloudinary";
-import { updateLeadStatusAction } from "@/app/settings/leads/actions";
+import { resolvePlanPricing } from "@/lib/plan-quota";
 
 export interface PublicPaymentConfirmationLead {
   id: string;
@@ -24,17 +24,8 @@ export interface PublicPaymentConfirmationLead {
 }
 
 function resolvePlanDetails(selectedPlan: string) {
-  const planUpper = (selectedPlan || "").toUpperCase();
-  let planPrice = "Rp 1.490.000 / bulan";
-  let planTag = "Business Pro";
-  if (planUpper.includes("STARTER")) {
-    planPrice = "Rp 750.000 / bulan";
-    planTag = "Starter Instance";
-  } else if (planUpper.includes("ENTERPRISE")) {
-    planPrice = "Rp 3.900.000 / bulan";
-    planTag = "Enterprise Dedicated";
-  }
-  return { planPrice, planTag };
+  const pricing = resolvePlanPricing(selectedPlan);
+  return { planPrice: pricing.priceLabel, planTag: pricing.planTag };
 }
 
 export async function getLeadForPaymentConfirmation(
@@ -118,6 +109,19 @@ export async function submitPaymentProofAction(payload: {
       return { success: false, message: "File bukti transfer wajib dilampirkan dalam format gambar (JPG/PNG/WebP)." };
     }
 
+    // Validasi prasyarat status: hanya invoice aktif yang boleh mengunggah bukti pembayaran
+    const leads = await getAllLeads();
+    const existingLead = leads.find((l) => l.id === leadId);
+    if (!existingLead) {
+      return { success: false, message: "Data tagihan registrasi tidak ditemukan." };
+    }
+    if (existingLead.status !== "INVOICE_DIKIRIM" && existingLead.status !== "BUKTI_DITERIMA") {
+      return {
+        success: false,
+        message: `Konfirmasi pembayaran tidak dapat diproses karena status pendaftaran saat ini adalah "${existingLead.status}".`,
+      };
+    }
+
     // 1. Upload ke Cloudinary
     let proofUrl = "";
     const uploadRes = await uploadToCloudinary(imageBase64, "payment-proofs");
@@ -140,8 +144,8 @@ export async function submitPaymentProofAction(payload: {
     }
     const internalNotes = `Bukti transfer diunggah mandiri via portal konfirmasi. Pengirim: ${bankSenderName.trim()} (${bankName.trim()}) ke ${targetBank.trim()}. Ref: ${referenceNumber?.trim() || "-"}`;
 
-    // 2. Update status lead ke BUKTI_DITERIMA via updateLeadStatusAction (otomatis trigger email penerimaan bukti)
-    const updateRes = await updateLeadStatusAction(
+    // 2. Update status lead ke BUKTI_DITERIMA langsung via leads-store setelah validasi prasyarat
+    const updatedLead = await updateLeadStatus(
       leadId,
       "BUKTI_DITERIMA",
       internalNotes,
@@ -153,36 +157,36 @@ export async function submitPaymentProofAction(payload: {
       }
     );
 
-    if (!updateRes.success || !updateRes.lead) {
+    if (!updatedLead) {
       return {
         success: false,
-        message: updateRes.error || "Gagal memperbarui status konfirmasi pembayaran di database.",
+        message: "Gagal memperbarui status konfirmasi pembayaran di database.",
       };
     }
 
-    const { planPrice, planTag } = resolvePlanDetails(updateRes.lead.selectedPlan);
-    const invoiceNumber = updateRes.lead.invoiceNumber || `INV-BB-${updateRes.lead.id.toUpperCase().replace(/[^A-Z0-9]/g, "")}`;
+    const { planPrice, planTag } = resolvePlanDetails(updatedLead.selectedPlan);
+    const invoiceNumber = updatedLead.invoiceNumber || `INV-BB-${updatedLead.id.toUpperCase().replace(/[^A-Z0-9]/g, "")}`;
 
     return {
       success: true,
       message: "Bukti transfer berhasil dikirim. Tim verifikasi kami akan meninjau pembayaran dalam waktu 1x24 jam kerja.",
       lead: {
-        id: updateRes.lead.id,
-        businessName: updateRes.lead.businessName,
-        contactName: updateRes.lead.contactName,
-        email: updateRes.lead.email,
-        phone: updateRes.lead.phone,
-        selectedPlan: updateRes.lead.selectedPlan,
+        id: updatedLead.id,
+        businessName: updatedLead.businessName,
+        contactName: updatedLead.contactName,
+        email: updatedLead.email,
+        phone: updatedLead.phone,
+        selectedPlan: updatedLead.selectedPlan,
         planPrice,
         planTag,
         invoiceNumber,
-        invoiceAmount: updateRes.lead.invoiceAmount,
-        status: updateRes.lead.status,
-        paymentProofUrl: updateRes.lead.paymentProofUrl,
-        paymentSenderName: updateRes.lead.paymentSenderName,
-        paymentBankName: updateRes.lead.paymentBankName,
-        paymentSubmittedAt: updateRes.lead.paymentSubmittedAt,
-        createdAt: updateRes.lead.createdAt,
+        invoiceAmount: updatedLead.invoiceAmount,
+        status: updatedLead.status,
+        paymentProofUrl: updatedLead.paymentProofUrl,
+        paymentSenderName: updatedLead.paymentSenderName,
+        paymentBankName: updatedLead.paymentBankName,
+        paymentSubmittedAt: updatedLead.paymentSubmittedAt,
+        createdAt: updatedLead.createdAt,
       },
     };
   } catch (err: unknown) {

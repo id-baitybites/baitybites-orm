@@ -38,8 +38,7 @@
     "pg": "^8.23.0",
     "prisma": "^7.10.0",
     "react": "19.2.8",
-    "react-dom": "19.2.8",
-    "sass": "^1.104.0"
+    "react-dom": "19.2.8"
   },
   "devDependencies": {
     "@types/node": "^20",
@@ -49,6 +48,8 @@
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.3.4",
+    "sass": "^1.108.2",
     "typescript": "^5"
-  }
+  },
+  "packageManager": "pnpm@10.34.6+sha512.7e1ae66a83a9143c118cc1944f37cc4f2b8acddeda4b001cfa78908f6e46e45e15292739ca6c9d026426cc757e9318cc98c5551d6a16c165097b0028ba87b4e6"
 }

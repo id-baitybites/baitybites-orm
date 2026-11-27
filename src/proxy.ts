@@ -18,7 +18,16 @@ const ADMIN_PATHS = [
   "/settings",
   "/cms",
   "/migration",
-  "/platform",
+  "/platform/console",
+  "/platform/leads",
+];
+
+// Rute khusus Platform Owner (SaaS Vendor) — tidak boleh diakses oleh admin tenant/kasir/dapur
+const PLATFORM_OWNER_PATHS = [
+  "/platform/console",
+  "/platform/leads",
+  "/settings/leads",
+  "/settings/provision",
 ];
 
 // Rute login admin
@@ -69,6 +78,13 @@ export function proxy(request: NextRequest) {
 
   // Jika sudah login admin, periksa hak akses berbasis Role (RBAC)
   if (isAdminAuthenticated && isAdminRoute) {
+    const isPlatformOwnerRoute = PLATFORM_OWNER_PATHS.some(
+      (p) => pathname === p || pathname.startsWith(p + "/")
+    );
+    if (isPlatformOwnerRoute && userRole !== "PLATFORM_OWNER") {
+      return NextResponse.redirect(new URL(getDefaultRouteForRole(userRole), request.url));
+    }
+
     if (userRole === "KASIR") {
       const kasirAllowed = ["/orders", "/customers", "/tracking"];
       const isAllowed = kasirAllowed.some(

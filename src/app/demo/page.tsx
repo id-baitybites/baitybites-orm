@@ -122,7 +122,7 @@ export default function DemoHubPage() {
           <div className="demo-hub-nav__links">
             <Link href="/platform" className="nav-back-link">
               <HugeiconsIcon icon={ArrowLeft01Icon} size={15} strokeWidth={2} />
-              <span>Halaman Utama SaaS</span>
+              <span>Halaman Utama ORM Multitenancy</span>
             </Link>
           </div>
         </div>

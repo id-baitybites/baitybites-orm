@@ -38,6 +38,7 @@ import {
   curateHandoverAndGoLiveAction,
 } from "./actions";
 import type { ClientLead, LeadStatus } from "@/lib/leads-store";
+import { resolvePlanPricing } from "@/lib/plan-quota";
 import {
   Select,
   SelectTrigger,
@@ -250,8 +251,8 @@ export default function LeadsClient({ initialLeads }: LeadsClientProps) {
   const handleOpenCurateProvision = (lead: ClientLead) => {
     setCurateProvisionLead(lead);
     const slug = (lead.brandSlug || lead.businessName).toLowerCase().replace(/[^a-z0-9]/g, "");
-    setProvisionSubdomain(`${slug}.baitybites.id`);
-    setProvisionRepoUrl(lead.repoUrl || `https://github.com/id-baitybites/${slug}`);
+    setProvisionSubdomain(`${slug}.baitybites.site`);
+    setProvisionRepoUrl(lead.repoUrl || `https://git.baitybites.site/${slug}`);
     setProvisionDbSchema(lead.dbSchemaName || `tenant_${slug}`);
     setProvisionContractMonths(1);
   };
@@ -282,9 +283,7 @@ export default function LeadsClient({ initialLeads }: LeadsClientProps) {
     startTransition(async () => {
       setStatusFeedback(`Memproses kurasi invoice untuk ${curateInvoiceLead.businessName}...`);
       const invoiceNo = `INV-BB-${curateInvoiceLead.id.toUpperCase().replace(/[^A-Z0-9]/g, "")}`;
-      let amount = 1490000;
-      if (curateInvoiceLead.selectedPlan.toUpperCase().includes("STARTER")) amount = 750000;
-      else if (curateInvoiceLead.selectedPlan.toUpperCase().includes("ENTERPRISE")) amount = 3900000;
+      const amount = resolvePlanPricing(curateInvoiceLead.selectedPlan).amount;
 
       const res = await curateInvoiceAction({
         leadId: curateInvoiceLead.id,
@@ -451,10 +450,7 @@ export default function LeadsClient({ initialLeads }: LeadsClientProps) {
       : cleanPhone;
 
     const invoiceNo = `INV-BB-${lead.id.toUpperCase().replace(/[^A-Z0-9]/g, "")}`;
-    const planUpper = lead.selectedPlan.toUpperCase();
-    let planPrice = "Rp 1.490.000 / bulan";
-    if (planUpper.includes("STARTER")) planPrice = "Rp 750.000 / bulan";
-    else if (planUpper.includes("ENTERPRISE")) planPrice = "Rp 3.900.000 / bulan";
+    const planPrice = resolvePlanPricing(lead.selectedPlan).priceLabel;
 
     if (lead.status === "INVOICE_DIKIRIM") {
       const text = encodeURIComponent(
@@ -1366,7 +1362,7 @@ export default function LeadsClient({ initialLeads }: LeadsClientProps) {
                   <label>Repository Instance (Private Git)</label>
                   <input
                     type="text"
-                    placeholder="https://github.com/id-baitybites/client-instance"
+                    placeholder="https://git.baitybites.site/client-instance"
                     value={provisionRepoUrl}
                     onChange={(e) => setProvisionRepoUrl(e.target.value)}
                   />

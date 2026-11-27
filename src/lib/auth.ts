@@ -114,6 +114,45 @@ export async function getCurrentAdminRole(): Promise<AdminRole> {
   return determineAdminRole(username || "");
 }
 
+/**
+ * Pastikan pemanggil Server Action terautentikasi sebagai Admin.
+ */
+export async function requireAdminAuth(): Promise<{
+  ok: boolean;
+  username?: string;
+  role?: AdminRole;
+  error?: string;
+}> {
+  const authed = await isAuthenticated();
+  if (!authed) {
+    return { ok: false, error: "Autentikasi admin diperlukan." };
+  }
+  const username = (await getCurrentAdminUsername()) || undefined;
+  const role = await getCurrentAdminRole();
+  return { ok: true, username, role };
+}
+
+/**
+ * Pastikan pemanggil Server Action memiliki role PLATFORM_OWNER.
+ */
+export async function requirePlatformOwner(): Promise<{
+  ok: boolean;
+  username?: string;
+  error?: string;
+}> {
+  const auth = await requireAdminAuth();
+  if (!auth.ok) {
+    return { ok: false, error: auth.error };
+  }
+  if (auth.role !== "PLATFORM_OWNER") {
+    return {
+      ok: false,
+      error: "Akses ditolak: Tindakan ini hanya diizinkan untuk Platform Owner.",
+    };
+  }
+  return { ok: true, username: auth.username };
+}
+
 // ─── Verifikasi Login dari DB ─────────────────────────────────────────────────
 
 export interface LoginResult {

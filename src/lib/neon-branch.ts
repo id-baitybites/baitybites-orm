@@ -1,5 +1,5 @@
 /**
- * Serverless Database Branching Service
+ * Layanan Dedicated Database Branching
  * Mengelola pembuatan Dedicated Database Branch via REST API
  * dengan failover otomatis ke PostgreSQL Schema Isolation jika API Key tidak disetel.
  */
@@ -38,7 +38,7 @@ export function checkNeonBranchCapability(): NeonBranchCapability {
 
 /**
  * Eksekusi pembuatan branch database untuk klien Enterprise
- * Jika NEON_API_KEY & NEON_PROJECT_ID tersedia -> Request ke API v2
+ * Jika API Key & Project ID tersedia -> Request ke Cloud Database Branching API v2
  * Jika tidak tersedia -> Fallback otomatis ke Schema Isolation
  */
 export async function provisionClientDatabaseBranch(
@@ -55,7 +55,8 @@ export async function provisionClientDatabaseBranch(
       const apiKey = process.env.NEON_API_KEY!.trim();
       const projectId = process.env.NEON_PROJECT_ID!.trim();
 
-      const response = await fetch(`https://console.neon.tech/api/v2/projects/${projectId}/branches`, {
+      const response = await fetch(
+        `${process.env.DB_BRANCH_API_BASE || "https://console.neon.tech"}/api/v2/projects/${projectId}/branches`, {
         method: "POST",
         headers: {
           Authorization: `Bearer ${apiKey}`,

@@ -110,7 +110,7 @@
       transition: all 150ms ease;
 
       /* chevron pushed to right */
-      > svg:last-child {
+      >svg:last-child {
         margin-left: auto;
         opacity: 0;
         transition: opacity 150ms ease;
@@ -120,7 +120,7 @@
         background: var(--surface-hover);
         color: var(--text-primary);
 
-        > svg:last-child {
+        >svg:last-child {
           opacity: 0.5;
         }
       }
@@ -130,7 +130,7 @@
         color: var(--color-primary);
         font-weight: var(--font-weight-bold);
 
-        > svg:last-child {
+        >svg:last-child {
           opacity: 1;
           color: var(--color-primary);
         }
@@ -280,7 +280,7 @@
     flex-direction: column;
     gap: var(--space-2);
 
-    > span {
+    >span {
       display: flex;
       align-items: center;
       gap: var(--space-2);
@@ -482,7 +482,7 @@
       flex-shrink: 0;
     }
 
-    > div {
+    >div {
       flex: 1;
 
       strong {
@@ -526,11 +526,11 @@
       border-color: #a7f3d0;
       color: #059669;
 
-      > div strong {
+      >div strong {
         color: #065f46;
       }
 
-      > div p {
+      >div p {
         color: #047857;
         margin: 4px 0 0;
         font-size: 13px;
@@ -542,11 +542,11 @@
       border-color: #bfdbfe;
       color: #1e40af;
 
-      > div strong {
+      >div strong {
         color: #1e3a8a;
       }
 
-      > div p {
+      >div p {
         color: #1d4ed8;
         margin: 4px 0 0;
         font-size: 13px;
@@ -636,7 +636,7 @@
 
       .card-badge {
         font-size: 0.65rem;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: uppercase;
         color: #0284c7;
         background: #e0f2fe;
@@ -690,7 +690,7 @@
 
       .tier-tag {
         font-size: 0.65rem;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: uppercase;
         color: #64748b;
         background: #f1f5f9;
@@ -708,7 +708,7 @@
 
       h3 {
         font-size: 1.05rem;
-        font-weight: 700;
+        font-weight: 600;
         color: #0f172a;
         margin: 0 0 0.4rem;
       }

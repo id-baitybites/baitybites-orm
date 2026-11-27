@@ -40,7 +40,7 @@
 
     &-title {
       font-size: 20px;
-      font-weight: 700;
+      font-weight: 600;
       color: #0f172a;
       letter-spacing: -0.02em;
       margin: 0;
@@ -102,7 +102,7 @@
 
   &__section-title {
     font-size: 17px;
-    font-weight: 700;
+    font-weight: 600;
     color: #0f172a;
     margin: 0 0 16px;
     display: flex;
@@ -167,7 +167,7 @@
     &--highlight strong {
       font-size: 18px;
       color: #d97706;
-      font-weight: 700;
+      font-weight: 600;
     }
   }
 
@@ -195,7 +195,7 @@
 
     &-name {
       font-size: 14px;
-      font-weight: 700;
+      font-weight: 600;
       color: #1e293b;
     }
 
@@ -209,7 +209,7 @@
       border: 1px dashed #cbd5e1;
       font-family: monospace;
       font-size: 15px;
-      font-weight: 700;
+      font-weight: 600;
       color: #0f172a;
       margin: 8px 0;
     }
@@ -266,7 +266,8 @@
       color: #334155;
     }
 
-    input, select {
+    input,
+    select {
       height: 42px;
       padding: 0 14px;
       border-radius: 8px;
@@ -303,7 +304,8 @@
     justify-content: center;
     gap: 10px;
 
-    &:hover, &--active {
+    &:hover,
+    &--active {
       border-color: #4f46e5;
       background: #eef2ff;
     }
@@ -373,7 +375,7 @@
     background: #d97706;
     color: #ffffff;
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 600;
     padding: 13px 24px;
     border-radius: 8px;
     border: none;

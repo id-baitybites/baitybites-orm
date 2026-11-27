@@ -10,10 +10,35 @@ import { sendEmailWithFallback } from "@/lib/email-service";
 import { db } from "@/lib/db";
 import * as bcrypt from "bcryptjs";
 import { getAppBaseUrl } from "@/lib/app-url";
+import { requirePlatformOwner } from "@/lib/auth";
+import { resolvePlanPricing } from "@/lib/plan-quota";
 
 const SUPPORT_PHONE = process.env.SUPPORT_WHATSAPP_PHONE?.trim() || "0812-9876-5432";
 
+/**
+ * State machine transisi status lead yang sah (prasyarat berurutan, tidak boleh melompat).
+ */
+const ALLOWED_LEAD_TRANSITIONS: Record<LeadStatus, LeadStatus[]> = {
+  BARU: ["BARU", "DIHUBUNGI", "INVOICE_DIKIRIM", "BATAL"],
+  DIHUBUNGI: ["DIHUBUNGI", "INVOICE_DIKIRIM", "BATAL"],
+  INVOICE_DIKIRIM: ["INVOICE_DIKIRIM", "BUKTI_DITERIMA", "LUNAS", "BATAL"],
+  BUKTI_DITERIMA: ["BUKTI_DITERIMA", "LUNAS", "BATAL"],
+  LUNAS: ["LUNAS", "PROVISIONING", "PROVISIONED", "BATAL"],
+  PROVISIONING: ["PROVISIONING", "PROVISIONED", "BATAL"],
+  PROVISIONED: ["PROVISIONED", "ONBOARDING_SELESAI", "WEBSITE_AKTIF", "BATAL"],
+  ONBOARDING_SELESAI: ["ONBOARDING_SELESAI", "WEBSITE_AKTIF", "BATAL"],
+  WEBSITE_AKTIF: ["WEBSITE_AKTIF"],
+  BATAL: ["BATAL"],
+};
+
+function isLeadTransitionAllowed(fromStatus: LeadStatus, toStatus: LeadStatus): boolean {
+  const allowed = ALLOWED_LEAD_TRANSITIONS[fromStatus] || [];
+  return allowed.includes(toStatus);
+}
+
 export async function getLeadsAction(): Promise<ClientLead[]> {
+  const auth = await requirePlatformOwner();
+  if (!auth.ok) return [];
   return await getAllLeads();
 }
 
@@ -29,6 +54,9 @@ export async function curateInvoiceAction(params: {
   customNotes?: string;
 }): Promise<{ success: boolean; lead?: ClientLead; message: string }> {
   try {
+    const auth = await requirePlatformOwner();
+    if (!auth.ok) return { success: false, message: auth.error || "Akses ditolak." };
+
     const leads = await getAllLeads();
     const lead = leads.find((l) => l.id === params.leadId);
     if (!lead) return { success: false, message: "Data klien tidak ditemukan." };
@@ -44,7 +72,11 @@ export async function curateInvoiceAction(params: {
     const res = await updateLeadStatusAction(
       lead.id,
       "INVOICE_DIKIRIM",
-      params.customNotes || `Invoice ${params.invoiceNumber} diterbitkan dengan tujuan transfer ${params.paymentBank}`
+      params.customNotes || `Invoice ${params.invoiceNumber} diterbitkan dengan tujuan transfer ${params.paymentBank}`,
+      {
+        invoiceNumber: params.invoiceNumber,
+        invoiceAmount: params.invoiceAmount,
+      }
     );
 
     if (!res.success) {
@@ -74,6 +106,9 @@ export async function curatePaymentVerificationAction(params: {
   notes?: string;
 }): Promise<{ success: boolean; lead?: ClientLead; message: string }> {
   try {
+    const auth = await requirePlatformOwner();
+    if (!auth.ok) return { success: false, message: auth.error || "Akses ditolak." };
+
     const leads = await getAllLeads();
     const lead = leads.find((l) => l.id === params.leadId);
     if (!lead) return { success: false, message: "Data klien tidak ditemukan." };
@@ -135,6 +170,9 @@ export async function curateProvisionInstanceAction(params: {
   contractMonths: number;
 }): Promise<{ success: boolean; lead?: ClientLead; message: string }> {
   try {
+    const auth = await requirePlatformOwner();
+    if (!auth.ok) return { success: false, message: auth.error || "Akses ditolak." };
+
     const leads = await getAllLeads();
     const lead = leads.find((l) => l.id === params.leadId);
     if (!lead) return { success: false, message: "Data klien tidak ditemukan." };
@@ -160,7 +198,7 @@ export async function curateProvisionInstanceAction(params: {
 
     const cleanDomain = params.subdomain.includes(".")
       ? params.subdomain
-      : `${params.subdomain.toLowerCase().replace(/[^a-z0-9-]/g, "")}.baitybites.id`;
+      : `${params.subdomain.toLowerCase().replace(/[^a-z0-9-]/g, "")}.baitybites.site`;
 
     const updated = await updateLeadStatus(
       lead.id,
@@ -168,7 +206,7 @@ export async function curateProvisionInstanceAction(params: {
       `Instance teknis berhasil dikurasi & siap: Domain ${cleanDomain}, Skema DB: ${params.dbSchemaName || "tenant_default"}`,
       {
         customDomain: cleanDomain,
-        repoUrl: params.repoUrl || `https://github.com/baitybites/${params.subdomain.toLowerCase().replace(/[^a-z0-9-]/g, "")}`,
+        repoUrl: params.repoUrl || `https://git.baitybites.site/${params.subdomain.toLowerCase().replace(/[^a-z0-9-]/g, "")}`,
         dbSchemaName: params.dbSchemaName || `tenant_${params.subdomain.toLowerCase().replace(/[^a-z0-9_]/g, "")}`,
         provisionedAt: new Date(),
         contractStartDate: startDate,
@@ -201,6 +239,9 @@ export async function curateHandoverAndGoLiveAction(leadId: string): Promise<{
   message: string;
 }> {
   try {
+    const auth = await requirePlatformOwner();
+    if (!auth.ok) return { success: false, message: auth.error || "Akses ditolak." };
+
     const leads = await getAllLeads();
     const lead = leads.find((l) => l.id === leadId);
     if (!lead) return { success: false, message: "Data klien tidak ditemukan." };
@@ -259,6 +300,24 @@ export async function updateLeadStatusAction(
   error?: string;
 }> {
   try {
+    const auth = await requirePlatformOwner();
+    if (!auth.ok) {
+      return { success: false, error: auth.error || "Akses ditolak." };
+    }
+
+    const leads = await getAllLeads();
+    const existing = leads.find((l) => l.id === id);
+    if (!existing) {
+      return { success: false, error: "Lead tidak ditemukan" };
+    }
+
+    if (!isLeadTransitionAllowed(existing.status, status)) {
+      return {
+        success: false,
+        error: `Transisi status ditolak: Tidak dapat melompat dari "${existing.status}" ke "${status}". Ikuti tahapan prasyarat berurutan.`,
+      };
+    }
+
     const updated = await updateLeadStatus(id, status, internalNotes, extra);
     if (!updated) {
       return { success: false, error: "Lead tidak ditemukan" };
@@ -271,17 +330,10 @@ export async function updateLeadStatusAction(
     let emailSubject = "";
     let emailHtml = "";
 
-    // Tentukan harga paket
-    const planUpper = updated.selectedPlan.toUpperCase();
-    let planPrice = "Rp 1.490.000 / bulan";
-    let planTag = "Business Pro";
-    if (planUpper.includes("STARTER")) {
-      planPrice = "Rp 750.000 / bulan";
-      planTag = "Starter Instance";
-    } else if (planUpper.includes("ENTERPRISE")) {
-      planPrice = "Rp 3.900.000 / bulan";
-      planTag = "Enterprise Dedicated";
-    }
+    // Tentukan harga paket resmi secara konsisten
+    const pricing = resolvePlanPricing(updated.selectedPlan);
+    const planPrice = pricing.priceLabel;
+    const planTag = pricing.planTag;
 
     const invoiceNo = `INV-BB-${updated.id.toUpperCase().replace(/[^A-Z0-9]/g, "")}`;
     const todayStr = new Date().toLocaleDateString("id-ID", {
@@ -303,7 +355,7 @@ export async function updateLeadStatusAction(
             <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255,255,255,0.2); display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: 400; margin-bottom: 6px;">
               Dokumen Tagihan Resmi
             </div>
-            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 700;">Invoice Pembayaran Lisensi</h1>
+            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 600;">Invoice Pembayaran Lisensi</h1>
             <p style="color: rgba(255,255,255,0.9); margin: 6px 0 0; font-size: 13px;">Nomor: <strong>${invoiceNo}</strong> &bull; ${todayStr}</p>
           </div>
 
@@ -319,7 +371,7 @@ export async function updateLeadStatusAction(
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #64748b;">Total Tagihan:</td>
-                  <td style="padding: 6px 0; font-weight: 700; color: #0f172a; font-size: 16px;">${planPrice}</td>
+                  <td style="padding: 6px 0; font-weight: 600; color: #0f172a; font-size: 16px;">${planPrice}</td>
                 </tr>
                 <tr>
                   <td style="padding: 6px 0; color: #64748b;">Fasilitas Termasuk:</td>
@@ -338,12 +390,12 @@ export async function updateLeadStatusAction(
               <p style="margin: 0 0 8px; font-size: 13px;">Silakan melakukan transfer ke salah satu rekening resmi vendor kami:</p>
               <div style="background: #ffffff; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 8px;">
                 <strong>Bank Central Asia (BCA)</strong><br />
-                Nomor Rekening: <code style="font-size: 14px; color: #0f172a; font-weight: 700;">880-1234-567</code><br />
+                Nomor Rekening: <code style="font-size: 14px; color: #0f172a; font-weight: 600;">880-1234-567</code><br />
                 Atas Nama: <strong>PT Baitybites Solusi Digital</strong>
               </div>
               <div style="background: #ffffff; padding: 12px 14px; border: 1px solid #cbd5e1; border-radius: 6px;">
                 <strong>Bank Mandiri</strong><br />
-                Nomor Rekening: <code style="font-size: 14px; color: #0f172a; font-weight: 700;">137-00-9876543-2</code><br />
+                Nomor Rekening: <code style="font-size: 14px; color: #0f172a; font-weight: 600;">137-00-9876543-2</code><br />
                 Atas Nama: <strong>PT Baitybites Solusi Digital</strong>
               </div>
               <p style="margin: 10px 0 0; font-size: 12px; color: #64748b;">
@@ -356,7 +408,7 @@ export async function updateLeadStatusAction(
               <h4 style="margin: 0 0 6px; color: #b45309; font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em;">Unggah Bukti Transfer Pembayaran</h4>
               <p style="margin: 0 0 12px; font-size: 13px; color: #92400e;">Setelah melakukan transfer, silakan mengunggah foto/screenshot bukti transfer Anda melalui form konfirmasi pembayaran resmi kami. Admin kami akan memverifikasi dalam waktu 1×24 jam:</p>
               <div style="text-align: center; margin: 14px 0 6px;">
-                <a href="${baseUrl}/payment-confirmation?lead=${updated.id}&invoice=${invoiceNo}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 11px 22px; border-radius: 6px; font-weight: 700; text-decoration: none; font-size: 13px;">
+                <a href="${baseUrl}/payment-confirmation?lead=${updated.id}&invoice=${invoiceNo}" style="display: inline-block; background: #d97706; color: #ffffff; padding: 11px 22px; border-radius: 6px; font-weight: 600; text-decoration: none; font-size: 13px;">
                   Unggah Bukti Transfer &rarr;
                 </a>
               </div>
@@ -383,7 +435,7 @@ export async function updateLeadStatusAction(
             <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255,255,255,0.2); display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: 400; margin-bottom: 6px;">
               Konfirmasi Penerimaan Bukti
             </div>
-            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 700;">Bukti Transfer Telah Kami Terima</h1>
+            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 600;">Bukti Transfer Telah Kami Terima</h1>
             <p style="color: rgba(255,255,255,0.9); margin: 6px 0 0; font-size: 13px;">Sedang dalam proses verifikasi oleh tim keuangan kami</p>
           </div>
 
@@ -421,7 +473,7 @@ export async function updateLeadStatusAction(
             <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255,255,255,0.2); display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: 400; margin-bottom: 6px;">
               Konfirmasi Pelunasan
             </div>
-            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 700;">Pembayaran Telah Diverifikasi</h1>
+            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 600;">Pembayaran Telah Diverifikasi</h1>
             <p style="color: rgba(255,255,255,0.9); margin: 6px 0 0; font-size: 13px;">Status Langganan: <strong>LUNAS &bull; AKTIF</strong></p>
           </div>
 
@@ -433,7 +485,7 @@ export async function updateLeadStatusAction(
             <div style="background: #ecfdf5; border: 2px solid #059669; border-radius: 10px; padding: 22px; margin: 24px 0; text-align: center;">
               <h3 style="margin: 0 0 6px; font-size: 16px; color: #065f46;">Mulai Setup &amp; Konfigurasi Toko Anda</h3>
               <p style="margin: 0 0 16px; font-size: 13px; color: #047857;">Instance Anda telah siap. Klik tombol di bawah untuk melengkapi nama toko, tema warna, dan nomor WhatsApp pemesanan:</p>
-              <a href="${onboardingUrl}" style="display: inline-block; background: #059669; color: #ffffff; padding: 13px 26px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.25);">
+              <a href="${onboardingUrl}" style="display: inline-block; background: #059669; color: #ffffff; padding: 13px 26px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(5, 150, 105, 0.25);">
                 Buka Wizard Onboarding Toko &rarr;
               </a>
               <p style="margin: 10px 0 0; font-size: 12px; color: #047857;">
@@ -488,7 +540,7 @@ export async function updateLeadStatusAction(
       emailHtml = `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 620px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #ffffff;">
           <div style="background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); padding: 26px 32px; color: #ffffff;">
-            <h1 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700;">Instance Siap Digunakan</h1>
+            <h1 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 600;">Instance Siap Digunakan</h1>
             <p style="color: rgba(255,255,255,0.9); margin: 6px 0 0; font-size: 13px;">Sistem Toko ${updated.businessName} Telah Dibuat &bull; Status: AKTIF</p>
           </div>
 
@@ -500,7 +552,7 @@ export async function updateLeadStatusAction(
             <div style="background: #f5f3ff; border: 2px solid #7c3aed; border-radius: 10px; padding: 22px; margin: 24px 0; text-align: center;">
               <h3 style="margin: 0 0 6px; font-size: 16px; color: #5b21b6;">Setup &amp; Onboarding Toko Web Anda</h3>
               <p style="margin: 0 0 16px; font-size: 13px; color: #6d28d9;">Mulai kustomisasi nama brand, logo toko, palet warna, dan katalog menu Anda sekarang:</p>
-              <a href="${onboardingUrl}" style="display: inline-block; background: #7c3aed; color: #ffffff; padding: 13px 26px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(124, 58, 237, 0.25);">
+              <a href="${onboardingUrl}" style="display: inline-block; background: #7c3aed; color: #ffffff; padding: 13px 26px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(124, 58, 237, 0.25);">
                 Buka Wizard Onboarding Toko &rarr;
               </a>
               <p style="margin: 10px 0 0; font-size: 12px; color: #6d28d9;">
@@ -525,7 +577,7 @@ export async function updateLeadStatusAction(
                 </tr>
               </table>
               <div style="margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; font-size: 12px; color: #64748b;">
-                <strong>Security PIN Admin Toko:</strong> <code style="background: #ffffff; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-weight: 700; color: #0f172a;">1234</code>
+                <strong>Security PIN Admin Toko:</strong> <code style="background: #ffffff; padding: 2px 6px; border: 1px solid #cbd5e1; border-radius: 4px; font-weight: 600; color: #0f172a;">1234</code>
               </div>
             </div>
 
@@ -547,7 +599,7 @@ export async function updateLeadStatusAction(
             <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255,255,255,0.2); display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: 400; margin-bottom: 6px;">
               Konfigurasi Selesai
             </div>
-            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 700;">Onboarding Toko Berhasil Diselesaikan</h1>
+            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 600;">Onboarding Toko Berhasil Diselesaikan</h1>
             <p style="color: rgba(255,255,255,0.9); margin: 6px 0 0; font-size: 13px;">Identitas brand dan konfigurasi toko ${updated.businessName} telah tersimpan</p>
           </div>
 
@@ -601,7 +653,7 @@ export async function updateLeadStatusAction(
             <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255,255,255,0.2); display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: 400; margin-bottom: 6px;">
               Aktivasi Resmi Website
             </div>
-            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 700;">Website Toko Anda Resmi Aktif!</h1>
+            <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 600;">Website Toko Anda Resmi Aktif!</h1>
             <p style="color: rgba(255,255,255,0.9); margin: 6px 0 0; font-size: 13px;">${updated.businessName} &bull; Baitybites ORM SaaS Platform</p>
           </div>
 
@@ -612,7 +664,7 @@ export async function updateLeadStatusAction(
             <div style="background: #f0fdf4; border: 2px solid #16a34a; border-radius: 10px; padding: 22px; margin: 24px 0; text-align: center;">
               <h3 style="margin: 0 0 6px; font-size: 16px; color: #14532d;">Web Toko Publik Anda</h3>
               <p style="margin: 0 0 14px; font-size: 13px; color: #166534;">Bagikan tautan toko Anda kepada pelanggan sekarang:</p>
-              <a href="${storeUrl}" style="display: inline-block; background: #16a34a; color: #ffffff; padding: 13px 26px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(22, 163, 74, 0.25);">
+              <a href="${storeUrl}" style="display: inline-block; background: #16a34a; color: #ffffff; padding: 13px 26px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 14px; box-shadow: 0 4px 6px -1px rgba(22, 163, 74, 0.25);">
                 Kunjungi Toko Anda &rarr;
               </a>
               <p style="margin: 10px 0 0; font-size: 12px; color: #166534; word-break: break-all;">${storeUrl}</p>
@@ -753,6 +805,11 @@ export async function sendOnboardingInviteAction(leadId: string): Promise<{
   message: string;
   emailRecipient?: string;
 }> {
+  const auth = await requirePlatformOwner();
+  if (!auth.ok) {
+    return { success: false, message: auth.error || "Akses ditolak." };
+  }
+
   const leads = await getAllLeads();
   const lead = leads.find((l) => l.id === leadId);
   if (!lead || !lead.email) {
@@ -813,7 +870,7 @@ export async function sendOnboardingInviteAction(leadId: string): Promise<{
         <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; background: rgba(255,255,255,0.18); display: inline-block; padding: 4px 10px; border-radius: 12px; font-weight: 400; margin-bottom: 6px;">
           Kredensial Akses Klien
         </div>
-        <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 700;">Aktivasi Akun Client Admin</h1>
+        <h1 style="color: #ffffff; margin: 0; font-size: 21px; font-weight: 600;">Aktivasi Akun Client Admin</h1>
         <p style="color: rgba(255,255,255,0.85); margin: 6px 0 0; font-size: 13px;">Bisnis: <strong>${lead.businessName}</strong> &bull; Peran: <strong>Client Super Admin</strong></p>
       </div>
 
@@ -833,15 +890,15 @@ export async function sendOnboardingInviteAction(leadId: string): Promise<{
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Username:</td>
-              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0f172a;">${clientAdminUsername}</code></td>
+              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 600; color: #0f172a;">${clientAdminUsername}</code></td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Password Sementara:</td>
-              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0f172a;">${clientAdminPassword}</code></td>
+              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 600; color: #0f172a;">${clientAdminPassword}</code></td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Security PIN Kasir:</td>
-              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 700; color: #0f172a;">${clientAdminPin}</code></td>
+              <td style="padding: 6px 0;"><code style="background: #ffffff; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 14px; font-weight: 600; color: #0f172a;">${clientAdminPin}</code></td>
             </tr>
             <tr>
               <td style="padding: 6px 0; color: #64748b;">Hak Akses / Role:</td>
@@ -852,7 +909,7 @@ export async function sendOnboardingInviteAction(leadId: string): Promise<{
 
         <!-- TOMBOL CTA LOGIN & ONBOARDING -->
         <div style="text-align: center; margin: 28px 0;">
-          <a href="${loginUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; padding: 14px 32px; border-radius: 8px; font-weight: 700; text-decoration: none; font-size: 15px; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.3);">
+          <a href="${loginUrl}" style="display: inline-block; background: #4f46e5; color: #ffffff; padding: 14px 32px; border-radius: 8px; font-weight: 600; text-decoration: none; font-size: 15px; box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.3);">
             Login Sebagai Client Admin &amp; Lanjut Onboarding &rarr;
           </a>
           <p style="margin: 10px 0 0; font-size: 12px; color: #64748b;">
@@ -931,6 +988,11 @@ export async function resendSubscriptionResumeAction(leadId: string): Promise<{
   message: string;
   emailRecipient?: string;
 }> {
+  const auth = await requirePlatformOwner();
+  if (!auth.ok) {
+    return { success: false, message: auth.error || "Akses ditolak." };
+  }
+
   const leads = await getAllLeads();
   const lead = leads.find((l) => l.id === leadId);
   if (!lead || !lead.email) {
